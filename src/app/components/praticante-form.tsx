@@ -1,6 +1,60 @@
 import { useState } from 'react';
-import { Save, X, Search, FileDown, Upload, User, FileText, FolderOpen, Eye } from 'lucide-react';
+import {
+  Save,
+  X,
+  Search,
+  FileDown,
+  Upload,
+  User,
+  FileText,
+  FolderOpen,
+  ShieldCheck,
+} from 'lucide-react';
 import { DocumentoModal } from './documento-modal';
+import {
+  ModalFichaClinicaPraticante,
+  FichaClinicaPraticanteData,
+} from './documentos/ModalFichaClinicaPraticante';
+import { BuscaExamesDocs, ItemExameDoc } from './documentos/BuscaExamesDocs';
+
+const fichaClinicaPraticanteVazia: FichaClinicaPraticanteData = {
+  nome: '',
+  dataNascimento: '',
+  ondeLevarEmergencia: '',
+  cartaoSus: '',
+  cartaoPlanoSaude: '',
+  cpf: '',
+  rg: '',
+  responsavel: '',
+  parentesco: '',
+  telefone: '',
+  tipoSanguineo: '',
+  contatoEmergencia: '',
+  peso: '',
+  altura: '',
+  cirurgia: { possui: '', qual: '' },
+  remedio: { possui: '', qual: '' },
+  sensibilidadeSensorial: { possui: '', fala: false, tato: false, audicao: false, outros: '' },
+  alergiaMedicamento: { possui: '', qual: '' },
+  sabePressao: { sabe: '', qual: '' },
+  tratamentoMedico: { possui: '', qual: '' },
+  vacinasEmDia: '',
+  vacinaTetanoTempo: '',
+  convulsao: '',
+  ansiedadePanico: '',
+  historicoDepressao: '',
+  hipertenso: '',
+  diabetes: '',
+  asma: '',
+  problemaCardiaco: '',
+  transtornoAlimentar: '',
+  tontura: '',
+  dst: { possui: '', qual: '' },
+  outroProblema: { possui: '', qual: '' },
+  autorizaUsoEnfermagem: '',
+  dataAssinatura: '',
+  nomeResponsavelAssinatura: '',
+};
 
 export function PraticanteForm() {
   const [activeTab, setActiveTab] = useState('cadastro');
@@ -16,6 +70,11 @@ export function PraticanteForm() {
     observacoes: '',
     anexo: null as File | null,
   });
+  const [showFichaClinicaModal, setShowFichaClinicaModal] = useState(false);
+  const [fichaClinicaData, setFichaClinicaData] = useState<FichaClinicaPraticanteData>(
+    fichaClinicaPraticanteVazia
+  );
+  const [itensExamesDocs, setItensExamesDocs] = useState<ItemExameDoc[]>([]);
   const [formData, setFormData] = useState({
     nomePraticante: '',
     dataNascimento: '',
@@ -141,6 +200,18 @@ export function PraticanteForm() {
   const handleAddExame = () => {
     if (novoExame.tipo && novoExame.observacoes && novoExame.anexo) {
       setExames((prev) => [...prev, novoExame]);
+      setItensExamesDocs((prev) => [
+        {
+          id: `exame-prat-${Date.now()}`,
+          titulo: novoExame.tipo,
+          categoria: 'Exame Anexado',
+          pessoaNome: formData.nomePraticante || 'Praticante',
+          perfil: 'Praticante',
+          dataRegistro: new Date().toLocaleDateString('pt-BR'),
+          observacao: `${novoExame.observacoes} • Anexo: ${novoExame.anexo?.name}`,
+        },
+        ...prev,
+      ]);
       setNovoExame({
         tipo: '',
         observacoes: '',
@@ -148,6 +219,42 @@ export function PraticanteForm() {
       });
       setShowExameModal(false);
     }
+  };
+
+  const handleAbrirFichaPraticante = () => {
+    setFichaClinicaData({
+      ...fichaClinicaPraticanteVazia,
+      nome: formData.nomePraticante,
+      dataNascimento: formData.dataNascimento,
+      cartaoSus: formData.cartaoSus,
+      cartaoPlanoSaude: formData.numeroPlanoSaude || formData.planoSaude,
+      cpf: formData.cpf,
+      rg: formData.rg,
+      responsavel: formData.nomeMae || formData.nomePai || formData.cuidador,
+      telefone: formData.contatoMae || formData.telefone,
+      contatoEmergencia: formData.telefoneCuidador || formData.contatoPai,
+    });
+    setShowFichaClinicaModal(true);
+  };
+
+  const handleSalvarFichaPraticante = () => {
+    setItensExamesDocs((prev) => [
+      {
+        id: `ficha-prat-${Date.now()}`,
+        titulo: 'Ficha Clínica - Praticante',
+        categoria: 'Ficha Clínica Praticante',
+        pessoaNome: fichaClinicaData.nome || formData.nomePraticante || 'Praticante',
+        perfil: 'Praticante',
+        dataRegistro: fichaClinicaData.dataAssinatura
+          ? new Date(fichaClinicaData.dataAssinatura + 'T00:00:00').toLocaleDateString('pt-BR')
+          : new Date().toLocaleDateString('pt-BR'),
+        observacao: fichaClinicaData.responsavel
+          ? `Responsável: ${fichaClinicaData.responsavel}`
+          : 'Ficha clínica preenchida',
+      },
+      ...prev,
+    ]);
+    setShowFichaClinicaModal(false);
   };
 
   return (
@@ -886,49 +993,42 @@ export function PraticanteForm() {
           )}
 
           {activeTab === 'exames' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between mb-4">
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
-                  <h3 className="text-gray-700 mb-2">Histórico de Exames</h3>
-                  <p className="text-gray-600 text-sm">Exames médicos e laboratoriais do praticante</p>
+                  <h3 className="text-gray-700 mb-1">Histórico de Exames e Ficha Clínica</h3>
+                  <p className="text-gray-600 text-sm">
+                    Exames médicos, laboratoriais e ficha clínica do praticante
+                  </p>
                 </div>
-                <button
-                  onClick={() => setShowExameModal(true)}
-                  className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-                >
-                  <Upload className="w-4 h-4" />
-                  Adicionar Exame
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleAbrirFichaPraticante}
+                    className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    Ficha Clínica
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExameModal(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+                  >
+                    <Upload className="w-4 h-4" />
+                    Adicionar Exame
+                  </button>
+                </div>
               </div>
 
-              {exames.length === 0 ? (
-                <div className="border border-gray-200 rounded-lg p-6 text-center text-gray-500">
-                  Nenhum exame registrado ainda.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {exames.map((exame, index) => (
-                    <div key={index} className="border border-gray-200 rounded-lg p-4 bg-white hover:shadow-md transition-shadow">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-start gap-3 flex-1">
-                          <div className="p-2 bg-indigo-100 rounded-lg">
-                            <FileText className="w-5 h-5 text-indigo-600" />
-                          </div>
-                          <div className="flex-1">
-                            <h4 className="text-gray-900 mb-1">{exame.tipo}</h4>
-                            <p className="text-sm text-gray-600 mb-2">{exame.observacoes}</p>
-                            <p className="text-xs text-gray-500">Anexo: {exame.anexo?.name}</p>
-                          </div>
-                        </div>
-                        <button className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
-                          <Eye className="w-4 h-4" />
-                          Ver
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <BuscaExamesDocs
+                itens={itensExamesDocs}
+                perfilFixo="Praticante"
+                onSelecionarParaRelatorio={(item) => {
+                  console.log('Puxar para relatório:', item);
+                  window.print();
+                }}
+              />
             </div>
           )}
 
@@ -1047,6 +1147,14 @@ export function PraticanteForm() {
           </div>
         </div>
       )}
+      {/* Modal de Ficha Clínica do Praticante */}
+      <ModalFichaClinicaPraticante
+        isOpen={showFichaClinicaModal}
+        onClose={() => setShowFichaClinicaModal(false)}
+        onSave={handleSalvarFichaPraticante}
+        data={fichaClinicaData}
+        onChange={setFichaClinicaData}
+      />
     </div>
   );
 }

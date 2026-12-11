@@ -1,12 +1,17 @@
 import { useState } from 'react';
-import { Save, X, Upload, Users, FileText } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Button } from "./ui/button";
+import { Save, X, Upload, Users, FileText, HeartPulse } from 'lucide-react';
+import {
+  ModalFichaClinicaProfissional,
+  FichaClinicaProfissionalData,
+  fichaClinicaProfissionalVazia,
+} from './documentos/ModalFichaClinicaProfissional';
+import { BuscaExamesDocs, ItemExameDoc } from './documentos/BuscaExamesDocs';
 
 export function ColaboradorPage() {
   const [fotoColaborador, setFotoColaborador] = useState<string | null>(null);
@@ -16,6 +21,16 @@ export function ColaboradorPage() {
 
   const [exames, setExames] = useState<any[]>([]);
   const [exameFile, setExameFile] = useState<File | null>(null);
+
+  const [tipoExame, setTipoExame] = useState('');
+  const [dataExame, setDataExame] = useState('');
+  const [obsExame, setObsExame] = useState('');
+  const [categoriaExame, setCategoriaExame] = useState<'Exame Anexado' | 'Atestado'>('Exame Anexado');
+
+  const [showFichaProfissional, setShowFichaProfissional] = useState(false);
+  const [fichaProfissionalData, setFichaProfissionalData] =
+    useState<FichaClinicaProfissionalData>(fichaClinicaProfissionalVazia);
+  const [itensExamesDocs, setItensExamesDocs] = useState<ItemExameDoc[]>([]);
 
   const [formData, setFormData] = useState({
     nomeColaborador: '',
@@ -105,6 +120,75 @@ export function ColaboradorPage() {
       possuiSeguroVida: '',
       seguradora: '',
     });
+  };
+
+  const handleAbrirFichaProfissional = () => {
+    setFichaProfissionalData({
+      ...fichaClinicaProfissionalVazia,
+      nome: formData.nomeColaborador,
+      telefone: formData.telefone,
+      contatoEmergencial: formData.contatoEmergencia,
+      telefoneEmergencia: formData.telefoneEmergencia,
+      dataNascimento: formData.dataNascimento,
+      cpf: formData.cpf,
+      rg: formData.rg,
+      cartaoSus: formData.cartaoSus,
+    });
+    setShowFichaProfissional(true);
+  };
+
+  const handleSalvarFichaProfissional = () => {
+    const novoItem: ItemExameDoc = {
+      id: `ficha-prof-${Date.now()}`,
+      titulo: 'Ficha Clínica - Profissional',
+      categoria: 'Ficha Clínica Profissional',
+      pessoaNome: fichaProfissionalData.nome || formData.nomeColaborador || 'Colaborador',
+      perfil: 'Profissional',
+      dataRegistro: fichaProfissionalData.dataAssinatura
+        ? new Date(fichaProfissionalData.dataAssinatura + 'T00:00:00').toLocaleDateString('pt-BR')
+        : new Date().toLocaleDateString('pt-BR'),
+      observacao: fichaProfissionalData.tipoSanguineo
+        ? `Tipo sanguíneo: ${fichaProfissionalData.tipoSanguineo}`
+        : 'Ficha clínica preenchida',
+    };
+
+    setItensExamesDocs((prev) => [novoItem, ...prev]);
+    setShowFichaProfissional(false);
+  };
+
+  const handleSalvarExame = () => {
+    if (!tipoExame.trim() || !dataExame) {
+      alert('Preencha o tipo do documento/exame e a data.');
+      return;
+    }
+
+    const novoExame = {
+      data: dataExame,
+      tipo: tipoExame,
+      obs: obsExame,
+      arquivo: exameFile?.name || '',
+    };
+
+    setExames((prev) => [novoExame, ...prev]);
+    setItensExamesDocs((prev) => [
+      {
+        id: `exame-prof-${Date.now()}`,
+        titulo: tipoExame,
+        categoria: categoriaExame,
+        pessoaNome: formData.nomeColaborador || 'Colaborador',
+        perfil: 'Profissional',
+        dataRegistro: new Date(dataExame + 'T00:00:00').toLocaleDateString('pt-BR'),
+        observacao: [obsExame, exameFile ? `Arquivo: ${exameFile.name}` : '']
+          .filter(Boolean)
+          .join(' • '),
+      },
+      ...prev,
+    ]);
+
+    setTipoExame('');
+    setDataExame('');
+    setObsExame('');
+    setExameFile(null);
   };
 
   return (
@@ -559,39 +643,87 @@ export function ColaboradorPage() {
         {/* ABA 2: EXAMES E ATESTADOS */}
         <TabsContent value="exames">
           <Card>
-            <CardHeader>
-              <CardTitle>Exames, Atestados e Relatórios</CardTitle>
-              <CardDescription>Anexe exames médicos, atestados ou relatórios de intercorrência do colaborador.</CardDescription>
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <CardTitle>Exames, Atestados e Relatórios</CardTitle>
+                <CardDescription>
+                  Anexe exames médicos, atestados ou preencha a ficha clínica do colaborador.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                onClick={handleAbrirFichaProfissional}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+              >
+                <HeartPulse className="w-4 h-4 mr-2" />
+                Ficha Clínica (Profissional)
+              </Button>
             </CardHeader>
+
             <CardContent className="space-y-6">
-              
               {/* Formulário de Novo Exame/Atestado */}
-              <form className="grid gap-4 md:grid-cols-2 items-start bg-white p-6 rounded-lg border shadow-sm">
+              <form className="grid gap-4 md:grid-cols-3 items-start bg-white p-6 rounded-lg border shadow-sm">
                 <div className="space-y-2">
-                  <Label htmlFor="tipoExame">Tipo do Documento / Exame <span className="text-red-500">*</span></Label>
-                  <Input id="tipoExame" placeholder="Ex: Hemograma, Raio-X, Atestado Médico" />
+                  <Label htmlFor="categoriaExame">Categoria *</Label>
+                  <select
+                    id="categoriaExame"
+                    value={categoriaExame}
+                    onChange={(e) =>
+                      setCategoriaExame(e.target.value as 'Exame Anexado' | 'Atestado')
+                    }
+                    className="w-full h-10 px-3 rounded-md border border-gray-300 bg-white text-sm"
+                  >
+                    <option value="Exame Anexado">Exame Anexado</option>
+                    <option value="Atestado">Atestado</option>
+                  </select>
                 </div>
+
                 <div className="space-y-2">
-                  <Label htmlFor="dataExame">Data <span className="text-red-500">*</span></Label>
-                  <Input id="dataExame" type="date" />
+                  <Label htmlFor="tipoExame">
+                    Tipo do Documento / Exame <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    id="tipoExame"
+                    value={tipoExame}
+                    onChange={(e) => setTipoExame(e.target.value)}
+                    placeholder="Ex: Hemograma, Raio-X, Atestado Médico"
+                  />
                 </div>
-                
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="obsExame">Observações <span className="text-red-500">*</span></Label>
-                  <Textarea id="obsExame" placeholder="Descreva os detalhes sobre o exame ou intercorrência..." rows={3} />
+
+                <div className="space-y-2">
+                  <Label htmlFor="dataExame">
+                    Data <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    id="dataExame"
+                    type="date"
+                    value={dataExame}
+                    onChange={(e) => setDataExame(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2 md:col-span-3">
+                  <Label htmlFor="obsExame">Observações</Label>
+                  <Textarea
+                    id="obsExame"
+                    value={obsExame}
+                    onChange={(e) => setObsExame(e.target.value)}
+                    placeholder="Descreva os detalhes sobre o exame ou intercorrência..."
+                    rows={3}
+                  />
                 </div>
 
                 {/* Área de Upload de Arquivo */}
-                <div className="space-y-2 md:col-span-2 mt-2">
-                  <Label>Anexo do Exame/Atestado <span className="text-red-500">*</span></Label>
+                <div className="space-y-2 md:col-span-3 mt-2">
+                  <Label>Anexo do Exame/Atestado</Label>
                   <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
                     <Upload className="w-8 h-8 text-gray-400 mb-2" />
                     <span className="text-sm text-gray-600">Clique para selecionar o arquivo</span>
                     <span className="text-xs text-gray-400 mt-1">PDF, JPG, JPEG ou PNG</span>
-                    <input 
-                      type="file" 
-                      className="hidden" 
-                      accept=".pdf, image/jpeg, image/png, image/jpg" 
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept=".pdf, image/jpeg, image/png, image/jpg"
                       onChange={(e) => {
                         if (e.target.files && e.target.files.length > 0) {
                           setExameFile(e.target.files[0]);
@@ -606,53 +738,38 @@ export function ColaboradorPage() {
                   )}
                 </div>
 
-                <div className="md:col-span-2 flex justify-end mt-4 pt-4 border-t border-gray-100">
-                  <Button type="button" className="bg-indigo-600 hover:bg-indigo-700 text-white px-6">
+                <div className="md:col-span-3 flex justify-end mt-4 pt-4 border-t border-gray-100">
+                  <Button
+                    type="button"
+                    onClick={handleSalvarExame}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white px-6"
+                  >
                     <Save className="w-4 h-4 mr-2" />
                     Salvar Exame
                   </Button>
                 </div>
               </form>
 
-              {/* Tabela de Listagem de Exames */}
-              <div className="rounded-md border mt-8">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Data</TableHead>
-                      <TableHead>Tipo de Documento</TableHead>
-                      <TableHead>Observações</TableHead>
-                      <TableHead className="text-right">Anexo</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {exames.length > 0 ? (
-                      exames.map((item: any, index: number) => (
-                        <TableRow key={index}>
-                          <TableCell className="font-medium">
-                            {new Date(item.data).toLocaleDateString('pt-BR')}
-                          </TableCell>
-                          <TableCell>{item.tipo}</TableCell>
-                          <TableCell className="max-w-[200px] truncate" title={item.obs}>{item.obs}</TableCell>
-                          <TableCell className="text-right text-indigo-600 font-medium cursor-pointer hover:underline">
-                            Ver arquivo
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    ) : (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
-                          Nenhum exame ou atestado registrado.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+              {/* Busca unificada de Exames, Atestados e Fichas */}
+              <BuscaExamesDocs
+                itens={itensExamesDocs}
+                perfilFixo="Profissional"
+                onSelecionarParaRelatorio={(item) => {
+                  console.log('Puxar para relatório:', item);
+                  window.print();
+                }}
+              />
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>  
+      </Tabs> 
+      <ModalFichaClinicaProfissional
+        isOpen={showFichaProfissional}
+        onClose={() => setShowFichaProfissional(false)}
+        onSave={handleSalvarFichaProfissional}
+        data={fichaProfissionalData}
+        onChange={setFichaProfissionalData}
+      /> 
       </div>
     </div>
   );
